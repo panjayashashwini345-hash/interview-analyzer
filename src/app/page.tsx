@@ -65,11 +65,27 @@ export default function Home() {
   // Copy-to-clipboard feedback tracking state variables
   const [copiedSection, setCopiedSection] = useState<string | null>(null);
 
+  const sectionNames: Record<string, string> = {
+    pp: "Pain Points",
+    quotes: "Key Quotes",
+    jtbd: "Jobs-To-Be-Done",
+    emotions: "Emotional Signals",
+    questions: "Follow-Up Questions",
+  };
+
   const handleCopyText = async (textToCopy: string, sectionId: string) => {
     try {
       await navigator.clipboard.writeText(textToCopy);
       setCopiedSection(sectionId);
       setTimeout(() => setCopiedSection(null), 2000);
+
+      if (typeof pendo !== 'undefined') {
+        pendo.track("report_section_copied", {
+          section_id: sectionId,
+          section_name: sectionNames[sectionId] || sectionId,
+          content_length: textToCopy.length,
+        });
+      }
     } catch (err) {
       console.error('Failed to copy text contents to local clipboard context.', err);
     }
@@ -80,11 +96,32 @@ export default function Home() {
     if (!transcript.trim() || transcript.trim().length < 100) {
       setStatus('error');
       setErrorMessage('Validation Error: Transcript content text must be at least 100 characters long.');
+
+      if (typeof pendo !== 'undefined') {
+        pendo.track("transcript_analysis_failed", {
+          error_type: "validation",
+          error_msg: "Transcript must be at least 100 characters",
+          transcript_length: transcript.trim().length,
+          has_research_question: researchQuestion.trim().length > 0,
+          has_product_area: productArea.trim().length > 0,
+        });
+      }
+
       return;
     }
 
     setStatus('loading');
     setErrorMessage('');
+
+    if (typeof pendo !== 'undefined') {
+      pendo.track("transcript_analysis_submitted", {
+        transcript_length: transcript.trim().length,
+        has_research_question: researchQuestion.trim().length > 0,
+        has_product_area: productArea.trim().length > 0,
+        product_area_value: productArea.trim(),
+        research_question_length: researchQuestion.trim().length,
+      });
+    }
 
     try {
       const response = await fetch('/api/analyze', {
@@ -101,9 +138,34 @@ export default function Home() {
 
       setAnalysisResult(jsonPayload.data);
       setStatus('success');
+
+      if (typeof pendo !== 'undefined') {
+        pendo.track("transcript_analysis_completed", {
+          transcript_length: transcript.trim().length,
+          pain_points_count: jsonPayload.data.painPoints?.length ?? 0,
+          key_quotes_count: jsonPayload.data.keyQuotes?.length ?? 0,
+          jtbd_count: jsonPayload.data.jobsToBeDone?.length ?? 0,
+          emotional_signals_count: jsonPayload.data.emotionalSignals?.length ?? 0,
+          follow_up_questions_count: jsonPayload.data.followUpQuestions?.length ?? 0,
+          has_research_question: researchQuestion.trim().length > 0,
+          has_product_area: productArea.trim().length > 0,
+          product_area_value: productArea.trim(),
+        });
+      }
     } catch (error: any) {
+      const msg = error.message || 'An unexpected failure disrupted connection parameters.';
       setStatus('error');
-      setErrorMessage(error.message || 'An unexpected failure disrupted connection parameters.');
+      setErrorMessage(msg);
+
+      if (typeof pendo !== 'undefined') {
+        pendo.track("transcript_analysis_failed", {
+          error_type: "api",
+          error_msg: msg.substring(0, 200),
+          transcript_length: transcript.trim().length,
+          has_research_question: researchQuestion.trim().length > 0,
+          has_product_area: productArea.trim().length > 0,
+        });
+      }
     }
   };
 
