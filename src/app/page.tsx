@@ -1,4 +1,3 @@
-// src/app/page.tsx
 'use client';
 
 import React, { useState } from 'react';
@@ -69,6 +68,12 @@ export default function Home() {
     try {
       await navigator.clipboard.writeText(textToCopy);
       setCopiedSection(sectionId);
+      
+      // Send click event to Novus/Pendo
+      if (typeof window !== 'undefined' && (window as any).pendo) {
+        (window as any).pendo.track('Insight Copied', { section: sectionId });
+      }
+
       setTimeout(() => setCopiedSection(null), 2000);
     } catch (err) {
       console.error('Failed to copy text contents to local clipboard context.', err);
@@ -101,6 +106,15 @@ export default function Home() {
 
       setAnalysisResult(jsonPayload.data);
       setStatus('success');
+
+      // Send conversion completion event to Novus/Pendo
+      if (typeof window !== 'undefined' && (window as any).pendo) {
+        (window as any).pendo.track('Transcript Analyzed Successfully', {
+          characterCount: transcript.length,
+          hasResearchQuestion: !!researchQuestion,
+          hasProductArea: !!productArea
+        });
+      }
     } catch (error: any) {
       setStatus('error');
       setErrorMessage(error.message || 'An unexpected failure disrupted connection parameters.');
@@ -243,7 +257,7 @@ export default function Home() {
           </div>
         )}
 
-        {/* Status Window: Successful Context Metric Insight Panel Visual Architecture */}
+        {/* Status Window: Successful Insight Panel Display */}
         {status === 'success' && analysisResult && (
           <div className="space-y-8 animate-in fade-in duration-300">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-slate-200 gap-4">
@@ -300,7 +314,7 @@ export default function Home() {
                           </div>
                         </div>
                         <p className="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-100 italic leading-normal pl-4 border-l-2 border-l-slate-300">
-                          "{pp.evidence}"
+                          {"\""}{pp.evidence}{"\""}
                         </p>
                       </div>
                     ))}
@@ -324,7 +338,7 @@ export default function Home() {
                   <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {analysisResult.keyQuotes.map((q, idx) => (
                       <div key={q.id || idx} className="bg-slate-50 border border-slate-100 rounded-xl p-4 flex flex-col justify-between space-y-3">
-                        <p className="text-xs text-slate-600 font-medium italic leading-relaxed">"{q.quote}"</p>
+                        <p className="text-xs text-slate-600 font-medium italic leading-relaxed">{"\""}{q.quote}{"\""}</p>
                         <span className="inline-block bg-white border border-slate-200 rounded-md px-2 py-0.5 text-[10px] font-bold text-slate-500 self-start uppercase tracking-wider">
                           {q.theme}
                         </span>
